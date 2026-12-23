@@ -16,11 +16,11 @@ pytest tests
 
 How to use:
 ```python
-from bpe import RegexTokenizer
+from bpe import BPETokenizer
 
 text = <text_to_train>
 ocab_size =  512
-tokenizer = RegexTokenizer()
+tokenizer = BPETokenizer()
 
 tokenizer.train(text, vocab_size=vocab_size,) # train
 

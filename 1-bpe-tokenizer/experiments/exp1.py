@@ -4,7 +4,7 @@ from pathlib import Path
 # Resolves the sibling 'utils' directory regardless of where you run the script from
 target_dir = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(target_dir))
-from bpe import RegexTokenizer
+from bpe import BPETokenizer
 from bpe.base import read_file
 import time
 import pandas as pd
@@ -21,7 +21,7 @@ print("There is ",len(text), "characters")
 benchmarks = {c:[] for c in cols}
 for vocab_size in VOCAB_SIZES:
     print("Training for vab size", vocab_size)
-    tokenizer = RegexTokenizer()
+    tokenizer = BPETokenizer()
 
     start = time.perf_counter()
     compression_ratio = tokenizer.train(text, 
