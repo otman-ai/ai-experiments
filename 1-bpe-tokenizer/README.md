@@ -1,5 +1,5 @@
 # BPE Tokenizer
-This is my implementation of BPE(Bytes pair encoding tokenizer) from scratch, inspired from [Andre Kerpath MinBPE](https://github.com/karpathy/minbpe).
+This is my implementation of BPE(Bytes pair encoding tokenizer) from scratch, inspired from [Andrej Kerpathy MinBPE](https://github.com/karpathy/minbpe).
 
 Byte-Pair Encoding (BPE) is a subword tokenization algorithm used by Large Language Models (like GPT, RoBERTa, and LLaMA) to break text down into numerical units called tokens.
 
