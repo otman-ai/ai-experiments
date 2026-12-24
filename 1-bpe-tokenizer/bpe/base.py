@@ -73,7 +73,7 @@ class Tokenizer:
         for special, idx in self.special_tokens.items():
             vocab[idx] = special.encode("utf-8")
         return vocab
-
+    
     def save(self, file_prefix):
         """
         Saves two files: file_prefix.vocab and file_prefix.model
@@ -81,6 +81,7 @@ class Tokenizer:
         - model file is the critical one, intended for load()
         - vocab file is just a pretty printed version for human inspection only
         """
+        file_prefix = str(file_prefix)
         # write the model: to be used in load() later
         model_file = file_prefix + ".model"
         with open(model_file, 'w') as f:
@@ -119,6 +120,7 @@ class Tokenizer:
 
     def load(self, model_file):
         """Inverse of save() but only for the model file"""
+        model_file = str(model_file)
         assert model_file.endswith(".model")
         # read the model file
         merges = {}

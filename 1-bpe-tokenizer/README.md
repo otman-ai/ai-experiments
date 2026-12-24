@@ -44,11 +44,11 @@ tokenizer.load("tokenizer.model") # load the trained toknizer
 ```
 
 # Experiments:
-Inside `experiments/` folder, there is `exp1.py` which test different vocab sizes and train different tokenizer on different vocab size and report the findings in `outputs.csv`. The following are the results of `22 000 Tamazight articles `collected from the internet, feel free to train on anything you want:
+Inside `experiments/` folder, there is `exp1` subfolder which test different vocab sizes and train different tokenizer on different vocab size and report the findings in `outputs.csv`. The following are the results of `22 000 Tamazight articles `collected from the internet, feel free to train on anything you want:
 
-|   | Training    | Encoding | Ratio | Vocab size | Merged Tokens |
-|--:|------------:|---------:|------:|-----------:|--------------:|
-| 0 |   21.228515 | 0.000557 | 1.000 |        256 |             0 |
-| 1 | 1261.885873 | 0.003143 | 4.735 |        512 |           256 |
-| 2 | 3883.004819 | 0.003110 | 6.287 |       1024 |           768 |
-| 3 | 7684.486114 | 0.005030 | 6.959 |       2048 |          1792 |
+| Training (in seconds)           | Encoding             | Ratio | Vocab size | Merged Tokens |
+|-------------------:|---------------------:|------:|-----------:|--------------:|
+| 55.53764770005364  | 0.00113320001401     | 1.0   | 256.0      | 0.0           |
+| 4103.642637900077  | 0.0032291000243276   | 3.103 | 512.0      | 256.0         |
+| 11915.028059400036 | 0.003012100001797    | 4.44  | 1024.0     | 768.0         |
+| 19075.437382600037 | 0.006604900001548231 | 5.102 | 2048.0     | 1792.0        |
