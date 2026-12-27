@@ -21,6 +21,8 @@ dist/
 *.egg-info/
 *.egg
 .eggs/
+*.txt
+
 tamazight_articles_corpus.txt
 wheels/
 

@@ -46,6 +46,10 @@ tokenizer.load("tokenizer.model") # load the trained toknizer
 # Experiments:
 Inside `experiments/` folder, there is `exp1` subfolder which test different vocab sizes and train different tokenizer on different vocab size and report the findings in `outputs.csv`. The following are the results of `22 000 Tamazight articles `collected from the internet, feel free to train on anything you want:
 
+- ⴰ ⵏⴻⵔⵔⴻⵥ ⵡⴰⵍⴰ ⴰ ⵏⴻⴽⵏⵓ -> `[260, 267, 1085, 1375, 1085, 478, 334, 1310, 1435, 267, 1085, 1013, 271]`
+
+- A nerreẓ wala a neknu -> `[65, 269, 940, 1229, 441, 374, 506, 327, 269, 101, 925, 117]`
+
 | Training (in seconds)           | Encoding             | Ratio | Vocab size | Merged Tokens |
 |-------------------:|---------------------:|------:|-----------:|--------------:|
 | 55.53764770005364  | 0.00113320001401     | 1.0   | 256.0      | 0.0           |
