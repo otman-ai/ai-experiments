@@ -5,32 +5,60 @@ from config import Config
 
 
 class Head(nn.Module):
-    def __init__(self, config=Config, head_size=16):
+    def __init__(self, config=Config, base=10000):
         super().__init__()
-        
-        self.query = nn.Linear(config.num_embed, head_size, bias=False)
-        self.key = nn.Linear(config.num_embed, head_size, bias=False)
-        self.value = nn.Linear(config.num_embed, head_size, bias=False)
+
+        self.config = config
+        self.head_size = self.config.num_embed // self.config.n_head
+        assert self.head_size % 2 == 0
+        self.query = nn.Linear(config.num_embed, self.head_size, bias=False)
+        self.key = nn.Linear(config.num_embed, self.head_size, bias=False)
+        self.value = nn.Linear(config.num_embed, self.head_size, bias=False)
 
         self.dropout = nn.Dropout(config.dropout)
-        self.register_buffer("tril", torch.tril(torch.ones(config.block_size, config.block_size)))
 
+        self.register_buffer("tril", torch.tril(torch.ones(config.block_size, config.block_size)))
+        self.register_buffer("inv_freq",  1.0 / (
+            base ** (torch.arange(0, self.head_size, 2).float() / self.head_size)
+        ))
+
+    def apply_rope(self, x):
+        # x shape: [batch, num_heads, seq_len, head_dim]
+        B, T, C = x.shape
+        positions = torch.arange(T, device=x.device)
+
+        angles = torch.outer(positions, self.inv_freq)  # [T, head_size //2]
+
+        cos = angles.cos().to(x.dtype)
+        sin = angles.sin().to(x.dtype)
+
+        x1 = x[..., 0::2]
+        x2 = x[..., 1::2]
+        rotated_x1 = x1 * cos - x2 * sin
+        rotated_x2 = x1 * sin + x2 * cos
+
+        return torch.stack((rotated_x1, rotated_x2), dim=-1).flatten(-2)
+    
     def forward(self, x):
         B, T, C = x.shape
-        Q = self.query(x) # (B, T, C)
+        Q = self.query(x) # (B, T, C) # C : num embeddings
         K = self.key(x) # (B, T, C)
         V = self.value(x) # (B, T, C)
 
+        if self.config.rope:
+            Q = self.apply_rope(Q)
+            K = self.apply_rope(K)
         # attention score
-        wei  = Q @ K.mT *C **-0.5 # .mt transpose the last two dimensions ## (B, T, C) @ (B, C, T) -> (B, T, T)
+        wei  = Q @ K.mT * Q.size(-1) **-0.5 # .mt transpose the last two dimensions ## (B, T, C) @ (B, C, T) -> (B, T, T)
         wei = wei.masked_fill(self.tril[:T, :T] == 0, float('-inf'))
         wei = self.dropout(F.softmax(wei, dim=-1)) @ V
         return wei
     
 class MultiHeaded(nn.Module):
-    def __init__(self, head_size, config=Config):
+    def __init__(self, config=Config):
         super().__init__()
-        self.multiheaded = nn.ModuleList([Head(config=config, head_size=head_size) for _ in range(config.n_head)])
+        self.multiheaded = nn.ModuleList([Head(config=config) 
+                                          for _ in range(config.n_head)])
         self.proj = nn.Linear(config.num_embed, config.num_embed)
         self.dropout = nn.Dropout(config.dropout)
     def forward(self, x):
@@ -59,8 +87,8 @@ class Block(nn.Module):
     def __init__(self, confg=Config):
         super().__init__()
 
-        head_size = confg.num_embed // confg.n_head
-        self.mla = MultiHeaded(config=confg, head_size=head_size)
+       
+        self.mla = MultiHeaded(config=confg)
         self.ff = FeedFoward(confg.num_embed )
         self.ln1 = nn.LayerNorm(confg.num_embed )
         self.ln2 = nn.LayerNorm(confg.num_embed )
@@ -71,14 +99,13 @@ class Block(nn.Module):
         x = x + self.ff(self.ln2(x))
         return x
 
-class BigramLanguageModel(nn.Module):
+class LanguageModel(nn.Module):
 
     def __init__(self, vocab_size, config = Config):
         super().__init__()
         self.config = config
         # each token directly reads off the logits for the next token from a lookup table
         self.token_embedding = nn.Embedding(vocab_size, config.num_embed)
-        self.position_embedding = nn.Embedding(config.block_size, config.num_embed)
 
 
         self.blocks = nn.Sequential(*[Block(confg=config) for _ in range(config.n_layer)])
@@ -90,17 +117,19 @@ class BigramLanguageModel(nn.Module):
     def get_device(self):
         return next(self.parameters()).device
     
+
+    
     def forward(self, idx, targets=None):
         # idx and targets are both (B,T) tensor of integers
         B, T = idx.shape
 
         token_embd = self.token_embedding(idx)
-        positional_embd = self.position_embedding(torch.arange(T).to(self.get_device()))
 
-        x = token_embd + positional_embd
+        x = token_embd  #+ positional_embd
         x = self.blocks(x)
         # x = self.ff(x)
         logits = self.linear(x)
+
         if targets is None:
             loss = None
         else:

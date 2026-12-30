@@ -8,9 +8,11 @@ class Config:
     num_embed: int = 384
     name: str = ""
     n_head: int = 6
+    rope:bool = False
     n_layer: int = 6
     manual_seed:int = 1337
     dropout: float = 0.2
     IGNORE_INDEX :int= -100
     learning_rate: float = 1e-3
     model_name: str = "model.pt"
+    dataset: str = "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt"

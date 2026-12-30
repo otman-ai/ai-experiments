@@ -1,7 +1,7 @@
 
 import modal
 from torch.nn.utils.rnn import pad_sequence
-from model import BigramLanguageModel
+from model import LanguageModel
 from helpers import download_file, plot
 from config import Config
 import pandas as pd
@@ -13,10 +13,10 @@ image = modal.Image.debian_slim(python_version="3.11").pip_install(
 ).add_local_file("./helpers.py", remote_path="/root/helpers.py"
 ).add_local_file("./config.py", remote_path="/root/config.py")
 
-
+VOLUME = "modal-weights-scaling"
 
 volume = modal.Volume.from_name(
-    "model-weights",
+   VOLUME,
     create_if_missing=True
 )
 
@@ -33,11 +33,15 @@ def train(device, epochs, config=Config):
 
     print("Training on", torch.cuda.get_device_name(0) if device == "cuda" else "CPU", device)
 
-    download_file("https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt","input.txt")
-
+    download_file(config.dataset, "input.txt")
     # read it in to inspect it
     with open('input.txt', 'r', encoding='utf-8') as f:
         text = f.read()
+
+    startToken = "<|start|>"
+    startIndex = text.find("")
+    if startIndex >= 0:
+        text = text[startIndex+len(startToken):]
     print("File text downloaded")
 
     # tokenizer = tiktoken.get_encoding("o200k_base")
@@ -86,7 +90,7 @@ def train(device, epochs, config=Config):
     torch.cuda.empty_cache()
 
     
-    m = BigramLanguageModel(config=config, vocab_size=vocab_size).to(device)
+    m = LanguageModel(config=config, vocab_size=vocab_size).to(device)
     total_params = sum(p.numel() for p in m.parameters())
     print(f"Model parameters count {total_params}")
     optimizer = torch.optim.AdamW(m.parameters(), lr=config.learning_rate)
@@ -149,27 +153,59 @@ def train_cpu(epochs: int):
     return train("cpu", epochs)
 
 
-@app.function(image=image, volumes={"/weights": volume}, gpu="T4", timeout=3600, max_containers=5)
+@app.function(image=image, volumes={"/weights": volume}, gpu="B300", timeout=3600, max_containers=5)
 def train_gpu(epochs: int, config=Config):
     return train("cuda", epochs, config=config)
 
 
-@app.local_entrypoint()
-def main(epochs: int = 2):
+@app.local_entrypoint() ### exp 1: smaller dataset
+def exp1(epochs: int = 2):
+    dataset = "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt"
     experiments = [
-        Config(n_head=1, num_embed=64, n_layer=2, name="1x64x2"),
-        Config(n_head=2, num_embed=128, n_layer=4, name="2x128x4"),
-        Config(n_head=4, num_embed=256, n_layer=6, name="4x256x6"),
-        Config(n_head=6, num_embed=384, n_layer=6, name="6x384x6"),
-        Config(n_head=8, num_embed=512, n_layer=8, name="8x512x8"),
+        Config(n_head=1, num_embed=64, n_layer=2, name="1x64x2", dataset=dataset),
+        Config(n_head=2, num_embed=128, n_layer=4, name="2x128x4", dataset=dataset),
+        Config(n_head=4, num_embed=256, n_layer=6, name="4x256x6", dataset=dataset),
+        Config(n_head=6, num_embed=384, n_layer=6, name="6x384x6", dataset=dataset),
+        Config(n_head=8, num_embed=512, n_layer=8, name="8x512x8", dataset=dataset),
     ]
-    jobs = []
     for exp in experiments:
         print("Sending experiement:", exp)
         job = train_gpu.spawn(epochs, config=exp)
         print("Job id", job)
-    # To run  modal run --detach .\train_modal.py --epochs 30
+
+    ## modal run --detach .\train_modal.py::exp1 --epochs 2
+
+@app.local_entrypoint() ### exp 2 larger dataset
+def exp2(epochs: int = 2):
+    dataset = "https://huggingface.co/datasets/otmanheddouch/english-peoms/resolve/main/english_poems.txt?download=true"
+    experiments = [
+        Config(n_head=1, num_embed=64, n_layer=2, name="1x64x2", dataset=dataset),
+        Config(n_head=2, num_embed=128, n_layer=4, name="2x128x4", dataset=dataset),
+        Config(n_head=4, num_embed=256, n_layer=6, name="4x256x6", dataset=dataset),
+        Config(n_head=6, num_embed=384, n_layer=6, name="6x384x6", dataset=dataset),
+        Config(n_head=8, num_embed=512, n_layer=8, name="8x512x8", dataset=dataset),
+    ]
+    for exp in experiments:
+        print("Sending experiement:", exp)
+        job = train_gpu.spawn(epochs, config=exp)
+        print("Job id", job)
+    # To run  mmodal run --detach .\train_modal.py::exp2 --epochs 2
     # The ouputs experiments will be found on the storage in model-weights volume
     # once it is done run exp1/run.py to download the metrics and generate the plot of the training
 
+
+@app.local_entrypoint() # exp 3 with rope
+def exp3(epochs: int = 2):
+    dataset = "https://huggingface.co/datasets/otmanheddouch/english-peoms/resolve/main/english_poems.txt?download=true"
+    experiments = [
+        Config(n_head=8, num_embed=512, n_layer=8, name="rope/rope_8x512x8", dataset=dataset, rope=True),
+        Config(n_head=8, num_embed=512, n_layer=8, name="rope/nrope_8x512x8", dataset=dataset, rope=False),
+    ]
+    for exp in experiments:
+        print("Sending experiement:", exp)
+        job = train_gpu.spawn(epochs, config=exp)
+        print("Job id", job)
+    # To run  modal run --detach .\train_modal.py::exp3 --epochs 2
+    # The ouputs experiments will be found on the storage in model-weights volume
+    # once it is done run exp1/run.py to download the metrics and generate the plot of the training
 

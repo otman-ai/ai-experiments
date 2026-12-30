@@ -10,14 +10,14 @@ sys.path.insert(0, str(target_dir))
 import pytest
 import os
 from config import Config
-from model import BigramLanguageModel
+from model import LanguageModel
 
 
 tests_model_params = {
-     "1x64x2":124353,
-     "2x128x4":841025,
-     "4x256x6":4832833,
-     "6x384x6":10788161,
+     "1x64x2":107969,
+     "2x128x4":808257,
+     "4x256x6":4767297,
+     "6x384x6":10689857,
 }
 
 @pytest.mark.parametrize("config", [
@@ -28,10 +28,11 @@ tests_model_params = {
 
 def test_model_architecture(config):
     print(config)
-    m = BigramLanguageModel(vocab_size=65, config=config)
+    m = LanguageModel(vocab_size=65, config=config)
     total_params = sum(p.numel() for p in  m.parameters())
+    print(total_params) 
+    
     assert total_params == tests_model_params.get(config.name)
-
 
 if __name__ == "__main__":
     pytest.main()

@@ -13,7 +13,8 @@ ENV/
 .env
 .env.*
 !.env.example
-
+*.ipynb_checkpoints
+*.ipynb
 # Build and distribution
 TODO
 build/
