@@ -21,3 +21,10 @@ modal run --detach .\train_modal.py::exp2 --epochs 10
 ```bash
 modal run --detach .\train_modal.py::exp3 --epochs 10
 ```
+
+
+- `exp4`: The difference between MultiHead Attention, Multi Query Attention and Grouped Query Attention. [`exp4/`](exp4/)
+
+```bash
+modal run --detach .\train_modal.py::exp4 --epochs 10
+```

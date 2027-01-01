@@ -22,6 +22,8 @@ volume = modal.Volume.from_name(
 
 
 def train(device, epochs, config=Config):
+    if config.is_modal: #means we are in modal
+        print("This is MODAL")
     import torch
     import gc
     import os
@@ -97,7 +99,6 @@ def train(device, epochs, config=Config):
 
     print("Starting the training.....")
     losses = {"train":[], "valid":[]}
-    total_targets = 0
     for epoch in range(epochs): # increase number of steps for good results...
         i = 0
         total_train_loss = torch.zeros((), device=device)
@@ -145,15 +146,18 @@ def train(device, epochs, config=Config):
 
     with open(f"{path}/config.json", "w") as f:
         json.dump(asdict(config), f, indent=4)
-    volume.commit()
+
+    if config.is_modal: #means we are in modal
+        print("This is MODAL")
+        volume.commit()
     return train_loss, valid_loss, losses
 
 @app.function(image=image, timeout=3600)
-def train_cpu(epochs: int):
-    return train("cpu", epochs)
+def train_cpu(epochs: int, config=Config):
+    return train("cpu", epochs, config=config)
 
 
-@app.function(image=image, volumes={"/weights": volume}, gpu="B300", timeout=3600, max_containers=5)
+@app.function(image=image, volumes={"/weights": volume}, gpu="H100", timeout=3600, max_containers=5)
 def train_gpu(epochs: int, config=Config):
     return train("cuda", epochs, config=config)
 
@@ -208,4 +212,21 @@ def exp3(epochs: int = 2):
     # To run  modal run --detach .\train_modal.py::exp3 --epochs 2
     # The ouputs experiments will be found on the storage in model-weights volume
     # once it is done run exp1/run.py to download the metrics and generate the plot of the training
+
+@app.local_entrypoint() # exp 3 with rope
+def exp4(epochs: int = 2):
+    dataset = "https://huggingface.co/datasets/otmanheddouch/english-peoms/resolve/main/english_poems.txt?download=true"
+    experiments = [
+        Config(num_embed=128, n_layer=4, name="gqa/gqa", dataset=dataset, rope=False, num_kv_heads=8, num_q_heads=16, is_modal=True), # with grouped query attention
+        Config(num_embed=128, n_layer=4, name="gqa/mla", dataset=dataset, rope=False, n_head=8, is_modal=True), # multi head attention
+        Config(num_embed=128, n_layer=4, name="gqa/mqa", dataset=dataset, rope=False, num_kv_heads=1, num_q_heads=8, is_modal=True), # Multi query attention
+    ]
+    for exp in experiments:
+        print("Sending experiement:", exp)
+        job = train_gpu.spawn(epochs, config=exp)
+        print("Job id", job)
+    # To run  modal run --detach .\train_modal.py::exp4 --epochs 2
+    # The ouputs experiments will be found on the storage in model-weights volume
+    # once it is done run exp1/run.py to download the metrics and generate the plot of the training
+
 

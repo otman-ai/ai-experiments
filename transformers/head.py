@@ -56,12 +56,12 @@ for t in range(block_size):
 
 
 class Head(nn.Module):
-    def __init__(self, head_size=16):
+    def __init__(self, head_dim=16):
         super().__init__()
         
-        self.query = nn.Linear(num_embed, head_size, bias=False)
-        self.key = nn.Linear(num_embed, head_size, bias=False)
-        self.value = nn.Linear(num_embed, head_size, bias=False)
+        self.query = nn.Linear(num_embed, head_dim, bias=False)
+        self.key = nn.Linear(num_embed, head_dim, bias=False)
+        self.value = nn.Linear(num_embed, head_dim, bias=False)
 
         self.dropout = nn.Dropout(dropout)
         self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
@@ -79,9 +79,9 @@ class Head(nn.Module):
         return wei
     
 class MultiHeaded(nn.Module):
-    def __init__(self, head_size, num_head):
+    def __init__(self, head_dim, num_head):
         super().__init__()
-        self.multiheaded = nn.ModuleList([Head(head_size) for _ in range(num_head)])
+        self.multiheaded = nn.ModuleList([Head(head_dim) for _ in range(num_head)])
         self.proj = nn.Linear(num_embed, num_embed)
         self.dropout = nn.Dropout(dropout)
     def forward(self, x):
@@ -110,8 +110,8 @@ class Block(nn.Module):
     def __init__(self, n_embed, n_head):
         super().__init__()
 
-        head_size = n_embed // n_head
-        self.mla = MultiHeaded(n_head, head_size)
+        head_dim = n_embed // n_head
+        self.mla = MultiHeaded(n_head, head_dim)
         self.ff = FeedFoward(n_embed)
         self.ln1 = nn.LayerNorm(num_embed)
         self.ln2 = nn.LayerNorm(num_embed)
